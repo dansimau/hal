@@ -104,6 +104,8 @@ func NewConnection(cfg Config) *Connection {
 		Token:        cfg.HomeAssistant.Token,
 		PingInterval: cfg.PingInterval,
 		ReadTimeout:  cfg.ReadTimeout,
+
+		InsecureSkipVerify: cfg.HomeAssistant.InsecureSkipVerify,
 	})
 
 	// Set the database on the global logger

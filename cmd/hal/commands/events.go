@@ -57,6 +57,8 @@ func runEventsCommand(out io.Writer, excludes []string, jqFilter string) error {
 		Token:        cfg.HomeAssistant.Token,
 		PingInterval: cfg.PingInterval,
 		ReadTimeout:  cfg.ReadTimeout,
+
+		InsecureSkipVerify: cfg.HomeAssistant.InsecureSkipVerify,
 	})
 
 	err = client.Connect()

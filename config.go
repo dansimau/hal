@@ -30,6 +30,11 @@ type HomeAssistantConfig struct {
 	Host   string `yaml:"host"`
 	Token  string `yaml:"token"`
 	UserID string `yaml:"userId"`
+
+	// InsecureSkipVerify disables TLS certificate verification when Host uses
+	// https:// or wss://. Only use this for a self-signed certificate on a
+	// trusted network: it leaves the connection open to interception.
+	InsecureSkipVerify bool `yaml:"insecureSkipVerify"`
 }
 
 type LocationConfig struct {

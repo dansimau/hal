@@ -122,7 +122,14 @@ HAL looks for a `hal.yaml` file in the current directory or any parent directory
 
 ```yaml
 homeAssistant:
+  # Host and port of Home Assistant. Prefix with https:// if Home Assistant
+  # is served over TLS (e.g. https://homeassistant.local), which connects via
+  # wss://. Without a scheme, HAL connects over plain ws://.
   host: homeassistant.local:8123
+  # Set to true to accept a self-signed TLS certificate when host uses
+  # https://. This disables certificate verification, so only use it on a
+  # trusted network.
+  # insecureSkipVerify: false
   # A long-lived access token from your Home Assistant profile.
   token: <your-long-lived-access-token>
   # The user ID the token belongs to. HAL uses this to ignore state changes

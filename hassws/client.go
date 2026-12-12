@@ -1,9 +1,12 @@
 package hassws
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -56,6 +59,7 @@ var (
 	ErrNotConnected       = errors.New("websocket not connected")
 	ErrReadTimeout        = errors.New("read timeout")
 	ErrUnexpectedResponse = errors.New("unexpected response")
+	ErrInvalidHost        = errors.New("invalid Home Assistant host")
 )
 
 type Client struct {
@@ -83,6 +87,10 @@ type Client struct {
 type ClientConfig struct {
 	Host  string
 	Token string
+
+	// InsecureSkipVerify disables TLS certificate verification for wss://
+	// connections, e.g. for a self-signed certificate.
+	InsecureSkipVerify bool
 
 	// PingInterval is how often to send a heartbeat ping to Home Assistant.
 	// Defaults to defaultPingInterval if zero.
@@ -147,12 +155,66 @@ func (c *Client) Close() error {
 	)
 }
 
+// websocketURL builds the Home Assistant websocket API URL from the configured
+// host. A bare host (e.g. "homeassistant:8123") connects over plain ws://. The
+// host may include a scheme to select TLS: https:// and wss:// connect over
+// wss://, http:// and ws:// over ws://.
+func websocketURL(host string) (string, error) {
+	if !strings.Contains(host, "://") {
+		return fmt.Sprintf("ws://%s/api/websocket", host), nil
+	}
+
+	parsed, err := url.Parse(host)
+	if err != nil {
+		return "", fmt.Errorf("%w %q: %w", ErrInvalidHost, host, err)
+	}
+
+	switch parsed.Scheme {
+	case "http", "ws":
+		parsed.Scheme = "ws"
+	case "https", "wss":
+		parsed.Scheme = "wss"
+	default:
+		return "", fmt.Errorf("%w %q: unsupported scheme %q", ErrInvalidHost, host, parsed.Scheme)
+	}
+
+	if parsed.Host == "" {
+		return "", fmt.Errorf("%w %q: missing hostname", ErrInvalidHost, host)
+	}
+
+	parsed.Path = strings.TrimSuffix(parsed.Path, "/") + "/api/websocket"
+
+	return parsed.String(), nil
+}
+
+// newDialer returns a websocket dialer with the gorilla defaults, optionally
+// skipping TLS certificate verification.
+func newDialer(insecureSkipVerify bool) *websocket.Dialer {
+	if !insecureSkipVerify {
+		return websocket.DefaultDialer
+	}
+
+	dialer := *websocket.DefaultDialer
+	dialer.TLSClientConfig = &tls.Config{
+		InsecureSkipVerify: true, //nolint:gosec // Opt-in via config for self-signed certificates.
+	}
+
+	return &dialer
+}
+
 func (c *Client) Connect() error {
 	c.setState(stateConnecting)
 
 	logger.Info("Connecting", "", "host", c.cfg.Host)
 
-	conn, _, err := websocket.DefaultDialer.Dial(fmt.Sprintf("ws://%s/api/websocket", c.cfg.Host), nil)
+	wsURL, err := websocketURL(c.cfg.Host)
+	if err != nil {
+		c.setState(stateDisconnected)
+
+		return err
+	}
+
+	conn, _, err := newDialer(c.cfg.InsecureSkipVerify).Dial(wsURL, nil)
 	if err != nil {
 		c.setState(stateDisconnected)
 
