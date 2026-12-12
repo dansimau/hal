@@ -38,7 +38,7 @@ jobs:
           path: test-results.json
 
       - name: Check coverage
-        uses: vladopajic/go-test-coverage@v2
+        uses: vladopajic/go-test-coverage@v2.23.1 # Keep in sync with GO_TEST_COVERAGE_VERSION in Makefile
         with:
           config: ./.testcoverage.yaml
           git-token: ${{ github.ref_name == 'main' && secrets.GITHUB_TOKEN || '' }}
